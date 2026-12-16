@@ -7,4 +7,9 @@ urlpatterns = [
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='docs'),
     path('api/', include('retos.urls')),
+    path('api/estadisticas/', include('estadisticas.urls')),   # ← línea nueva
+    path('api/', include('retos.urls')),
 ]
+
+
+    

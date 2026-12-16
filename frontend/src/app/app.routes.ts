@@ -18,6 +18,10 @@ export const routes: Routes = [
     path: 'alertas',
     loadComponent: () => import('./paginas/alertas.page').then((m) => m.AlertasPage),
   },
+  {
+    path: 'dashboard',
+    loadComponent: () => import('./dashboard/dashboard.page').then((m) => m.DashboardPage),
+  },
   { path: '**', redirectTo: 'retos' },
 ];
 

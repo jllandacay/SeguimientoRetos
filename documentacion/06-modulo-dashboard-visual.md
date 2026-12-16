@@ -237,6 +237,7 @@ Resultado esperado: `git branch` lista las dos ramas y marca con `*` la nueva, `
 ### 2.1. Crear la aplicación
 
 ```powershell
+
 Set-Location "$env:USERPROFILE\proyectos\SeguimientoRetos\backend"
 .\.venv\Scripts\Activate.ps1
 python manage.py startapp estadisticas
@@ -1691,10 +1692,15 @@ ionic serve --project=frontend
 
 ### 13.2. Android
 
+En una terminal nueva (no la del backend), desde la carpeta `frontend`:
+
 ```powershell
+Set-Location "$env:USERPROFILE\proyectos\SeguimientoRetos\frontend"
 npm.cmd run build
 npx.cmd cap sync android
 ```
+
+> **Importante:** `npm run build` solo genera `dist\frontend\browser`; Android **no** ve esos cambios hasta que `cap sync android` los copia a `android\app\src\main\assets\public`. Si en el emulador la barra de **Mis retos** no muestra el icono de gráfico junto a la campana, el `sync` no se ejecutó o falló: revisa que termine con `Sync finished` y vuelve a pulsar **Run** en Android Studio (si persiste, desinstala la app del emulador y ejecuta de nuevo).
 
 Ejecuta la app en el emulador como en la guía 04, apartado 10.2, y comprueba:
 

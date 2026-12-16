@@ -22,7 +22,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, notifications } from 'ionicons/icons';
+import { add, notifications, statsChart } from 'ionicons/icons';
 import { BehaviorSubject, combineLatest, debounceTime, distinctUntilChanged, map, skip, take } from 'rxjs';
 
 import { ETIQUETA_ESTADO } from '../core/modelos';
@@ -44,6 +44,9 @@ const RESUMEN_VACIO: ResumenReto = { ROJO: 0, AMARILLO: 0, VERDE: 0, ABIERTA: 0,
       <ion-toolbar color="primary">
         <ion-title>Mis retos</ion-title>
         <ion-buttons slot="end">
+           <ion-button routerLink="/dashboard" aria-label="Ver dashboard">
+            <ion-icon slot="icon-only" name="stats-chart"></ion-icon>
+          </ion-button>
           <ion-button routerLink="/alertas" aria-label="Ver alertas">
             <ion-icon slot="icon-only" name="notifications"></ion-icon>
             @if (totalAlertas$ | async; as total) {
@@ -125,7 +128,7 @@ export class RetosListaPage {
   );
 
   constructor() {
-    addIcons({ add, notifications });
+    addIcons({ add, notifications, statsChart });
   }
 
   protected buscar(texto: string | null | undefined): void {

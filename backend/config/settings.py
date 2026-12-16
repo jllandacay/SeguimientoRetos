@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'corsheaders',
     # Propias
     'retos',
+    'estadisticas',
 ]
 
 MIDDLEWARE = [
