@@ -1,6 +1,6 @@
 # Guía de clase: persistencia de datos bajo MVC con Scrum en Seguimiento de Retos
 
-Fecha de revisión: 16 de diciembre de 2026. Plataforma: Windows 10/11 de 64 bits y PowerShell.
+Fecha de revisión: 22 de diciembre de 2026. Plataforma: Windows 10/11 de 64 bits y PowerShell.
 
 ## Tema de la clase
 
@@ -25,13 +25,179 @@ Entrega un informe con las evidencias de la lista final. No incluyas contraseña
 
 ## 0. Antes de empezar
 
+Haz este apartado **antes de la clase**. Te deja el proyecto descargado, conectado a **tu** MySQL y en una rama propia. Cada equipo tiene su propio puerto, usuario y contraseña de MySQL, así que no copies los valores de otro compañero.
+
 ### 0.1. Requisitos
 
-- Guías 02, 03 y 04 completadas: backend con `retos`, frontend Ionic en marcha.
-- Guía 06 (dashboard) recomendada, no obligatoria.
-- El ambiente arranca con la guía **00** (MySQL `Running`, `runserver` y `ionic serve`).
+- Herramientas de la guía **02** instaladas: Git, MySQL 8.4, Python 3.12, Node.js e Ionic CLI.
+- Contraseña del usuario `root` de MySQL, la que pusiste al instalarlo.
+- No hace falta haber hecho las guías 03 a 06: su código ya viene en el repositorio.
+- Para arrancar `runserver` e `ionic serve` cada día, usa la guía **00**, apartado 2.
 
-### 0.2. Rama de trabajo
+### 0.2. Descargar el código y hacerlo tuyo
+
+Vas a descargar el proyecto del docente **una sola vez**. Después lo desconectas de su repositorio y queda como **tu propio proyecto**, en tu equipo: todo lo que hagas se guarda en tu copia y no afecta al docente ni a tus compañeros.
+
+**A. Si ya tienes una carpeta `SeguimientoRetos`** de clases anteriores, renómbrala para conservarla. Si no la tienes, salta este paso.
+
+```powershell
+Set-Location "$env:USERPROFILE\proyectos"
+Rename-Item SeguimientoRetos SeguimientoRetos-anterior
+```
+
+**B. Descargar el proyecto:**
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\proyectos" | Out-Null
+Set-Location "$env:USERPROFILE\proyectos"
+git clone -b master --single-branch https://github.com/jllandacay/SeguimientoRetos.git
+Set-Location SeguimientoRetos
+```
+
+**C. Desconectarlo del repositorio del docente:**
+
+```powershell
+git remote remove origin
+git remote -v
+code .
+```
+
+Resultado esperado: `git remote -v` no muestra nada y VS Code se abre con las carpetas `backend`, `documentacion` y `frontend`. Desde ahora el código es tuyo: tus `commit` se guardan solo en tu equipo y no necesitas `git push`.
+
+Si `git commit` te pide tu nombre, configúralo una vez:
+
+```powershell
+git config --global user.name "Tu Nombre"
+git config --global user.email "tu-correo@ejemplo.com"
+```
+
+**Si ya tenías un `.env` que funcionaba**, cópialo de la carpeta anterior y sáltate su configuración en el apartado 0.5:
+
+```powershell
+Copy-Item ..\SeguimientoRetos-anterior\backend\.env .\backend\.env
+```
+
+### 0.3. Tus datos de conexión
+
+Django se conecta a MySQL con cinco valores. Anota los tuyos antes de seguir:
+
+| Variable de `.env` | Valor de la clase | Cómo saber el tuyo |
+|---|---|---|
+| `DB_HOST` | `127.0.0.1` | Igual para todos: MySQL está en tu propio equipo |
+| `DB_PORT` | `3307` | Comando de abajo. Si instalaste MySQL con las opciones por defecto, suele ser `3306` |
+| `DB_NAME` | `seguimiento_retos` | El nombre de la base que creaste en la guía 02 |
+| `DB_USER` | `retos_app` | El usuario que creaste en la guía 02 |
+| `DB_PASSWORD` | *(la tuya)* | La que pusiste en `IDENTIFIED BY`. Si no la recuerdas, cámbiala en el apartado 0.4 |
+
+Comprueba que MySQL está encendido y en qué puerto escucha:
+
+```powershell
+Get-Service MySQL*
+Select-String -Path "C:\ProgramData\MySQL\MySQL Server 8.4\my.ini" -Pattern '^port='
+```
+
+Resultado esperado: el servicio en `Running` y una línea como `port=3307`. Ese número es tu `DB_PORT`. Si el servicio está `Stopped`, inícialo desde una PowerShell abierta **como administrador** con `Start-Service MySQL84`.
+
+> **En el resto de la guía**, cada vez que un comando `mysql` diga `-P 3307` o `-u retos_app`, cámbialos por tu puerto y tu usuario.
+
+### 0.4. Base de datos, usuario y permisos
+
+Haz este paso si es la primera vez, si no recuerdas la contraseña de `retos_app` o si Django te responde `Access denied`. Entra como `root` (cambia `3307` por tu puerto):
+
+```powershell
+$env:Path = "C:\Program Files\MySQL\MySQL Server 8.4\bin;" + $env:Path
+mysql -h 127.0.0.1 -P 3307 -u root -p
+```
+
+Dentro de MySQL, cambia `TU_CLAVE` por una contraseña propia en las cuatro líneas que la tienen:
+
+```sql
+CREATE DATABASE IF NOT EXISTS seguimiento_retos
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'retos_app'@'127.0.0.1' IDENTIFIED BY 'TU_CLAVE';
+CREATE USER IF NOT EXISTS 'retos_app'@'localhost' IDENTIFIED BY 'TU_CLAVE';
+ALTER USER 'retos_app'@'127.0.0.1' IDENTIFIED BY 'TU_CLAVE';
+ALTER USER 'retos_app'@'localhost' IDENTIFIED BY 'TU_CLAVE';
+
+GRANT ALL PRIVILEGES ON seguimiento_retos.* TO 'retos_app'@'127.0.0.1', 'retos_app'@'localhost';
+GRANT ALL PRIVILEGES ON `test_seguimiento_retos`.* TO 'retos_app'@'127.0.0.1', 'retos_app'@'localhost';
+
+SHOW GRANTS FOR 'retos_app'@'127.0.0.1';
+EXIT;
+```
+
+Qué hace cada parte:
+
+- `IF NOT EXISTS` permite ejecutar el bloque aunque la base o el usuario ya existan.
+- El usuario se crea para `127.0.0.1` y para `localhost` porque, según la configuración de cada equipo, MySQL identifica la conexión con uno u otro nombre. Si solo existe uno de los dos, aparece `Access denied for user 'retos_app'@'localhost'` aunque la contraseña sea correcta.
+- `ALTER USER` fija la contraseña, también si el usuario ya existía con otra.
+- El permiso sobre `test_seguimiento_retos` lo necesita `python manage.py test` (apartado 5.5), que crea y borra esa base temporal.
+
+Resultado esperado: `SHOW GRANTS` muestra permisos sobre `seguimiento_retos` y sobre `test_seguimiento_retos`.
+
+### 0.5. Backend: entorno virtual y archivo `.env`
+
+```powershell
+Set-Location "$env:USERPROFILE\proyectos\SeguimientoRetos\backend"
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+Si ya tenías `.venv` de clases anteriores, salta `py -3.12 -m venv .venv`. Si PowerShell bloquea `Activate.ps1`, ejecuta `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` y repite la activación.
+
+Crea tu `.env` a partir de la plantilla, si no lo tienes ya, y genera una clave secreta:
+
+```powershell
+if (-not (Test-Path .\.env)) { Copy-Item .\.env.example .\.env }
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+code .\.env
+```
+
+En `backend\.env` cambia **solo** estas líneas, con tus datos del apartado 0.3:
+
+```text
+DB_NAME=seguimiento_retos
+DB_USER=retos_app
+DB_PASSWORD='TU_CLAVE'
+DB_HOST=127.0.0.1
+DB_PORT=3307
+SECRET_KEY='pega_aqui_la_clave_generada'
+```
+
+- Escribe la contraseña entre comillas simples, sobre todo si tiene `#`, espacios o `$`.
+- No cambies `SEMESTRE_INICIO`, `SEMANA_DESDE` ni `SEMANA_HASTA`: definen las semanas, es decir los sprints, de toda la clase.
+- Guarda con `Ctrl+S`. **El archivo `.env` no se sube a Git** ni se muestra en capturas o vídeos.
+
+### 0.6. Comprobar la conexión y preparar la base
+
+Con `(.venv)` activo y desde `backend`:
+
+```powershell
+python manage.py check --database default
+python manage.py migrate
+python manage.py createsuperuser
+```
+
+Resultado esperado: `System check identified no issues (0 silenced).`, migraciones `retos.0001` y `retos.0002` en `OK`, y el superusuario creado. Lo usarás para entrar en `/admin/`. Si ya tenías uno, salta `createsuperuser`.
+
+| Si aparece | Significa | Solución |
+|---|---|---|
+| `(1045, "Access denied for user 'retos_app'@...")` | La contraseña de `.env` no coincide con la de MySQL | Repite el apartado 0.4 con la misma clave que pusiste en `DB_PASSWORD` |
+| `(2002, ...)` o `(2003, "Can't connect ...")` | MySQL está detenido o `DB_PORT` no es tu puerto | Apartado 0.3 |
+| `(1049, "Unknown database ...")` | La base no existe o `DB_NAME` está mal escrito | Apartado 0.4 |
+
+### 0.7. Frontend: dependencias
+
+```powershell
+Set-Location "$env:USERPROFILE\proyectos\SeguimientoRetos\frontend"
+npm.cmd ci
+```
+
+Resultado esperado: `added ... packages` sin errores. Tarda unos minutos la primera vez. Sin este paso, `npm run build` falla con `Could not find the '@angular/build:application' builder`.
+
+### 0.8. Rama de trabajo
 
 Desde la raíz `SeguimientoRetos`:
 
@@ -41,9 +207,11 @@ git status
 git switch -c feature/scrum
 ```
 
-Resultado esperado: `Switched to a new branch 'feature/scrum'`. Si `git status` muestra cambios sin guardar, haz `commit` antes de crear la rama.
+Resultado esperado: `git status` dice `nothing to commit, working tree clean` y después aparece `Switched to a new branch 'feature/scrum'`.
 
-### 0.3. Archivos de esta práctica
+Si aparece `fatal: a branch named 'feature/scrum' already exists`, ya habías creado la rama: entra en ella con `git switch feature/scrum`, sin `-c`.
+
+### 0.9. Archivos de esta práctica
 
 ```text
 SeguimientoRetos/
@@ -98,7 +266,7 @@ La persistencia en este proyecto tiene cuatro piezas:
 
 | Pieza | Qué es | Dónde está |
 |---|---|---|
-| Motor de base de datos | Servidor MySQL 8.4 que guarda las tablas en disco | Servicio `MySQL84`, puerto `3307` |
+| Motor de base de datos | Servidor MySQL 8.4 que guarda las tablas en disco | Servicio `MySQL84`, puerto de tu `DB_PORT` (en el aula, `3307`) |
 | Driver | Biblioteca que habla el protocolo de MySQL desde Python | `mysqlclient` (`requirements.txt`) |
 | ORM | Traduce clases y objetos Python a tablas y filas SQL | `django.db.models` |
 | Modelo | Clase Python que describe una tabla | `backend\retos\models.py` |
@@ -176,7 +344,9 @@ Cada operación CRUD tiene su equivalente en el ORM, en SQL y en la API REST:
 
 ## 2. Conexión a la fuente de datos
 
-Ubicación: `backend`, con `(.venv)` activo (guía 00, apartado 2.2).
+Ubicación: `backend`, con `(.venv)` activo (apartado 0.5).
+
+La conexión ya funciona desde el apartado 0. Aquí se explica **cómo** funciona.
 
 ### 2.1. Recorrer la configuración
 
@@ -195,9 +365,9 @@ python manage.py check --database default
 python manage.py shell -c "from django.db import connection; connection.ensure_connection(); print('Conectado a', connection.vendor, connection.settings_dict['NAME'], 'puerto', connection.settings_dict['PORT'])"
 ```
 
-Resultado esperado: `System check identified no issues (0 silenced).` y `Conectado a mysql seguimiento_retos puerto 3307`.
+Resultado esperado: `System check identified no issues (0 silenced).` y `Conectado a mysql seguimiento_retos puerto 3307`, con tu propio puerto.
 
-Si aparece `(2002, ...)` o `(2003, ...)`, MySQL está detenido o el puerto no coincide: revisa la guía 00, apartado 6.
+Si aparece un error de conexión, revisa la tabla del apartado 0.6.
 
 **Pregunta para el grupo:** ¿qué pasaría si la contraseña estuviera escrita en `settings.py` y el repositorio fuera público?
 
@@ -292,6 +462,8 @@ $env:Path = "C:\Program Files\MySQL\MySQL Server 8.4\bin;" + $env:Path
 mysql -h 127.0.0.1 -P 3307 -u retos_app -p seguimiento_retos -e "DESCRIBE retos_historiausuario; SHOW CREATE TABLE retos_historiausuario\G"
 ```
 
+Cambia `3307` y `retos_app` por tu puerto y tu usuario (apartado 0.3). La contraseña que pide es la de `DB_PASSWORD`.
+
 Resultado esperado: las columnas `id`, `titulo`, `descripcion`, `criterios_aceptacion`, `puntos`, `prioridad`, `estado`, `creado`, `actualizado`, `reto_id` y `sprint_id`, y dos `FOREIGN KEY`.
 
 **Evidencia 1:** salida de `sqlmigrate` y de `DESCRIBE retos_historiausuario`.
@@ -373,6 +545,8 @@ Si `reto` es `None`, no hay retos: crea uno desde la app o el administrador. Si 
 ```powershell
 mysql -h 127.0.0.1 -P 3307 -u retos_app -p seguimiento_retos
 ```
+
+Igual que en 3.3: usa tu puerto y tu usuario. Si `mysql` no se reconoce, repite primero la línea `$env:Path = ...` del apartado 3.3.
 
 ```sql
 SELECT id, titulo FROM retos_reto;
@@ -1054,12 +1228,15 @@ git status
 git commit -m "feat(scrum): agrega historias de usuario, tablero Scrum y velocidad del sprint"
 ```
 
-Comprueba en `git status` que **no** aparecen `backend/.env` ni `backend/.venv`. Cuando el docente lo indique, fusiona la rama y etiqueta la versión:
+Comprueba en `git status` que **no** aparecen `backend/.env` ni `backend/.venv`.
+
+Cuando el docente lo indique, fusiona la rama en `master` y etiqueta la versión:
 
 ```powershell
-git switch main
+git switch master
 git merge --no-ff feature/scrum
 git tag -a v1.2.0 -m "Seguimiento de retos con Scrum"
+git log --oneline -3
 ```
 
 ---
@@ -1068,6 +1245,13 @@ git tag -a v1.2.0 -m "Seguimiento de retos con Scrum"
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
+| `Access denied for user 'retos_app'@'localhost'` (1045) | La contraseña de `.env` no coincide con la de MySQL, o el usuario solo existe para `127.0.0.1` | Apartado 0.4 |
+| `Can't connect to MySQL server` (2002 o 2003) | MySQL detenido o `DB_PORT` distinto de tu puerto | Apartado 0.3 |
+| `fatal: a branch named 'feature/scrum' already exists` | La rama ya existe | `git switch feature/scrum`, sin `-c` |
+| `fatal: destination path 'SeguimientoRetos' already exists` al clonar | Ya tenías la carpeta | Apartado 0.2, paso A |
+| `Permission denied` o `403` al hacer `git push` | Intentaste subir al repositorio del docente | No hace falta `git push`: tu trabajo se guarda con `git commit` en tu equipo (apartado 0.2, paso C) |
+| `Could not find the '@angular/build:application' builder` | Faltan las dependencias del frontend | `npm.cmd ci` en `frontend` (apartado 0.7) |
+| `Got an error creating the test database` (1044) | Falta el permiso sobre `test_seguimiento_retos` | Apartado 0.4 |
 | `NameError: name 'TareaSemanal' is not defined` al migrar | `HistoriaUsuario` quedó encima de `TareaSemanal` | Mueve la clase al final de `models.py` |
 | `No changes detected` en `makemigrations` | Archivo sin guardar o modelo en otra app | `Ctrl+S` en `models.py` y repite |
 | `Table 'seguimiento_retos.retos_historiausuario' doesn't exist` | Falta `migrate` | `python manage.py migrate` |
@@ -1089,7 +1273,7 @@ git tag -a v1.2.0 -m "Seguimiento de retos con Scrum"
 - [ ] CRUD en el shell de Django y en MySQL (Evidencia 2).
 - [ ] CRUD por HTTP y `python manage.py test retos` en `OK` (Evidencia 3).
 - [ ] Tablero Scrum con un sprint simulado y la consulta de velocidad (Evidencia 4).
-- [ ] Commit en la rama `feature/scrum`.
+- [ ] Commit en la rama `feature/scrum` (captura de `git log --oneline -3`).
 
 ### 9.2. Preguntas de reflexión
 
