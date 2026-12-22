@@ -38,12 +38,29 @@ Haz este apartado **antes de la clase**. Te deja el proyecto descargado, conecta
 
 Vas a descargar el proyecto del docente **una sola vez**. Después lo desconectas de su repositorio y queda como **tu propio proyecto**, en tu equipo: todo lo que hagas se guarda en tu copia y no afecta al docente ni a tus compañeros.
 
+> **Regla para todo el apartado 0:** después de cada comando, mira si aparece texto en **rojo**. Si aparece, detente y resuélvelo antes de seguir. Un error que pasa desapercibido hace fallar los pasos siguientes.
+
 **A. Si ya tienes una carpeta `SeguimientoRetos`** de clases anteriores, renómbrala para conservarla. Si no la tienes, salta este paso.
+
+Antes de renombrarla:
+
+1. **Cierra VS Code por completo.** Windows no deja renombrar una carpeta que está abierta en un programa.
+2. Detén `runserver` e `ionic serve` (`Ctrl+C`) y cierra las terminales que estén dentro de la carpeta.
+3. Abre una **PowerShell nueva** desde el menú Inicio, no desde VS Code.
+
+En esa PowerShell:
 
 ```powershell
 Set-Location "$env:USERPROFILE\proyectos"
 Rename-Item SeguimientoRetos SeguimientoRetos-anterior
+Get-ChildItem -Directory
 ```
+
+Resultado esperado: aparece `SeguimientoRetos-anterior` y **ya no existe** `SeguimientoRetos`.
+
+Si aparece `The process cannot access the file because it is being used by another process`, todavía hay algo abierto dentro de la carpeta: cierra VS Code y las terminales, y repite. **No sigas con el paso B hasta que el cambio de nombre funcione**: si no, el clon falla porque la carpeta ya existe y el paso C desconectaría tu proyecto anterior en lugar del nuevo.
+
+Haz los pasos B y C en esta misma PowerShell. El último comando, `code .`, vuelve a abrir VS Code con el proyecto nuevo.
 
 **B. Descargar el proyecto:**
 
@@ -1249,6 +1266,8 @@ git log --oneline -3
 | `Can't connect to MySQL server` (2002 o 2003) | MySQL detenido o `DB_PORT` distinto de tu puerto | Apartado 0.3 |
 | `fatal: a branch named 'feature/scrum' already exists` | La rama ya existe | `git switch feature/scrum`, sin `-c` |
 | `fatal: destination path 'SeguimientoRetos' already exists` al clonar | Ya tenías la carpeta | Apartado 0.2, paso A |
+| `being used by another process` al renombrar la carpeta | VS Code o una terminal la tienen abierta | Ciérralos y renombra desde una PowerShell del menú Inicio (apartado 0.2, paso A) |
+| `Cannot find path ...SeguimientoRetos-anterior\backend\.env` | El paso A no se completó | Apartado 0.2, paso A |
 | `Permission denied` o `403` al hacer `git push` | Intentaste subir al repositorio del docente | No hace falta `git push`: tu trabajo se guarda con `git commit` en tu equipo (apartado 0.2, paso C) |
 | `Could not find the '@angular/build:application' builder` | Faltan las dependencias del frontend | `npm.cmd ci` en `frontend` (apartado 0.7) |
 | `Got an error creating the test database` (1044) | Falta el permiso sobre `test_seguimiento_retos` | Apartado 0.4 |
